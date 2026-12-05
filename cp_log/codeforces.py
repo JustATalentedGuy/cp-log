@@ -1,0 +1,81 @@
+"""Paged public submission metadata; no keys, source downloads or problem index."""
+
+import json
+import re
+import socket
+from pathlib import Path
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+from .store import normalize_submission
+from .sync_state import file_lock
+
+
+class APIError(RuntimeError):
+    pass
+
+
+def validate_handle(handle):
+    if not isinstance(handle, str) or not re.fullmatch(r"[A-Za-z0-9_.-]{3,24}", handle):
+        raise ValueError("Enter a Codeforces handle (3–24 letters, digits, _, - or .)")
+    return handle
+
+
+def submission_page(handle, *, start=1, count=100, opener=urllib.request.urlopen):
+    validate_handle(handle)
+    if type(count) is not int or not 1 <= count <= 1000:
+        raise ValueError("A request must contain between 1 and 1000 submissions")
+    if type(start) is not int or start < 1:
+        raise ValueError("The submission page position must be positive")
+    params = urllib.parse.urlencode({"handle": handle, "from": start, "count": count})
+    request = urllib.request.Request(
+        f"https://codeforces.com/api/user.status?{params}",
+        headers={"User-Agent": "CP-Log/0.3 (local problem log)", "Accept": "application/json"},
+    )
+    try:
+        with opener(request, timeout=10) as response:
+            content = response.read(8_000_001)
+        if len(content) > 8_000_000:
+            raise APIError("Codeforces returned an unexpectedly large response")
+        result = json.loads(content)
+    except (urllib.error.URLError, TimeoutError, socket.timeout, OSError) as error:
+        raise APIError("Codeforces is unavailable. Saved data is safe; try Sync later.") from error
+    except (json.JSONDecodeError, UnicodeError) as error:
+        raise APIError("Codeforces returned an unreadable response. Try Sync later.") from error
+    if not isinstance(result, dict) or result.get("status") != "OK":
+        reason = result.get("comment", "Invalid response") if isinstance(result, dict) else "Invalid response"
+        raise APIError(f"Codeforces: {str(reason)[:300]}")
+    rows = result.get("result")
+    if not isinstance(rows, list) or len(rows) > count:
+        raise APIError("Codeforces returned an invalid submission list")
+    for row in rows:
+        try:
+            normalize_submission(row)
+        except (ValueError, TypeError) as error:
+            raise APIError("Codeforces returned unsupported problem metadata; this page was not imported.") from error
+        author = row.get("author")
+        members = author.get("members", []) if isinstance(author, dict) else []
+        if not isinstance(members, list):
+            raise APIError("Invalid submission author metadata")
+        if not any(isinstance(member, dict) and
+                   str(member.get("handle", "")).casefold() == handle.casefold() for member in members):
+            raise APIError("Submission author does not match the configured handle")
+    return rows
+
+
+def recent_submissions(handle, *, count=100, opener=urllib.request.urlopen):
+    return submission_page(handle, count=count, opener=opener)
+
+
+def account_page(handle, directory, *, start=1, count=100):
+    # Serialize requests across the local page, explicit sync and CPH checker.
+    with file_lock(Path(directory) / ".api.lock", wait=20) as acquired:
+        if not acquired:
+            raise APIError("Codeforces is being checked by another command. Try Sync shortly.")
+        started = time.monotonic()
+        try:
+            return submission_page(handle, start=start, count=count)
+        finally:
+            time.sleep(max(0, 2.1 - (time.monotonic() - started)))

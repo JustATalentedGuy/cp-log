@@ -1,0 +1,46 @@
+{
+  "name": "cp-log",
+  "displayName": "CP Log",
+  "description": "A small local Codeforces problem log for Python and C++ with optional reviews.",
+  "version": "0.3.3",
+  "publisher": "cp-log-local",
+  "repository": {"type": "git", "url": "https://github.com/JustATalentedGuy/cp-log.git"},
+  "bugs": {"url": "https://github.com/JustATalentedGuy/cp-log/issues"},
+  "homepage": "https://github.com/JustATalentedGuy/cp-log#readme",
+  "engines": {"vscode": "^1.105.0"},
+  "categories": ["Other"],
+  "main": "./extension/extension.js",
+  "activationEvents": ["onCommand:cpLog.captureSubmission"],
+  "capabilities": {"untrustedWorkspaces": {"supported": false}, "virtualWorkspaces": {"supported": false}},
+  "contributes": {
+    "commands": [
+      {"command": "cpLog.submit", "title": "CP Log: Submit & Log"},
+      {"command": "cpLog.reviewCurrent", "title": "Review Current Problem", "category": "CP Log", "icon": "$(edit)"},
+      {"command": "cpLog.openLog", "title": "Open Problem Log", "category": "CP Log", "icon": "$(book)"},
+      {"command": "cpLog.export", "title": "Export Excel", "category": "CP Log", "icon": "$(export)"},
+      {"command": "cpLog.sync", "title": "CP Log: Sync Account"},
+      {"command": "cpLog.configure", "title": "CP Log: Set Codeforces Handle"}
+    ],
+    "menus": {
+      "editor/title": [
+        {"command": "cpLog.reviewCurrent", "when": "isWorkspaceTrusted && resourceScheme == file && resourceExtname =~ /\\.(py|cpp|cc|cxx)$/", "group": "navigation@9"},
+        {"command": "cpLog.openLog", "when": "isWorkspaceTrusted && resourceScheme == file && resourceExtname =~ /\\.(py|cpp|cc|cxx)$/", "group": "navigation@10"}
+      ],
+      "view/title": [
+        {"command": "cpLog.reviewCurrent", "when": "isWorkspaceTrusted && view == cph.judgeView", "group": "navigation@9"},
+        {"command": "cpLog.openLog", "when": "isWorkspaceTrusted && view == cph.judgeView", "group": "navigation@10"},
+        {"command": "cpLog.export", "when": "isWorkspaceTrusted && view == cph.judgeView", "group": "navigation@11"}
+      ],
+      "commandPalette": [{"command": "cpLog.submit", "when": "false"}]
+    },
+    "configuration": {
+      "title": "CP Log",
+      "properties": {
+        "cpLog.pythonPath": {
+          "type": "string", "default": "", "scope": "resource",
+          "description": "Optional Python 3.12+ interpreter override. By default reuse CPH's Python command or the workspace .venv."
+        }
+      }
+    }
+  }
+}

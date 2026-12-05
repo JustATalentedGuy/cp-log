@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>CP Log · Problem Log</title><link rel="stylesheet" href="/style.css">
+  <script defer src="/model.js"></script><script defer src="/app.js"></script>
+</head>
+<body>
+  <header class="topbar"><div class="brand"><span class="brand-mark" aria-hidden="true">{ }</span><span>CP Log</span></div>
+    <span class="workspace" id="workspace">Local problem log</span><span class="local-label">On this computer</span></header>
+  <main>
+    <section class="heading"><div><p class="eyebrow">YOUR SOLUTIONS</p><h1>Problem Log</h1><p class="intro">Problems, submissions, and the insights you saved.</p></div>
+      <div class="page-actions"><button id="refresh" class="button secondary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M6 8a7 7 0 0 1 12-2l2 3M4 15l2 3a7 7 0 0 0 12-2"/></svg>Refresh</button>
+        <button id="export" class="button primary" title="Export every logged problem to one Excel worksheet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h9l4 4v14H7zM16 3v5h4M3 8h10v10H3zM6 11l4 4m0-4-4 4"/></svg>Export Excel</button></div></section>
+    <section class="stats" aria-label="Recorded statistics"><div><strong id="total">—</strong><span>Problems logged</span></div><div><strong id="accepted">—</strong><span title="Problems with at least one recorded accepted verdict">Accepted problems</span></div><div><strong id="submissions">—</strong><span>Recorded submissions</span></div></section>
+    <p id="notice" class="notice" role="status" aria-live="polite" hidden></p>
+    <section class="log-panel" aria-label="Problem browser">
+      <div class="toolbar"><div class="search-box"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><label class="sr-only" for="search">Search problems, tags and insights</label><input id="search" type="search" placeholder="Search problems, tags or insights…" autocomplete="off"></div>
+        <label class="sr-only" for="tag">Filter by tag</label><select id="tag"><option value="">All tags</option></select>
+        <label class="sr-only" for="outcome">Filter by outcome</label><select id="outcome"><option value="">All outcomes</option></select>
+        <button id="filters-toggle" class="button secondary compact" aria-expanded="false" aria-controls="filters"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>Filters<span id="filter-count"></span></button>
+        <div class="view-switch" role="group" aria-label="Problem view"><button id="table-view" aria-pressed="true">Table</button><button id="card-view" aria-pressed="false">Cards</button></div></div>
+      <div id="filters" class="filter-panel" hidden><label>Minimum rating<input id="min" type="number" min="0" step="100" placeholder="Any"></label><label>Maximum rating<input id="max" type="number" min="0" step="100" placeholder="Any"></label><label>Failure Mode<select id="failure"><option value="">All failure modes</option></select></label><label>Submitted from<input id="from" type="date"></label><label>Submitted through<input id="to" type="date"></label></div>
+      <div class="results-bar"><span id="results" role="status" aria-live="polite">Loading your log…</span><div><button id="clear" class="text-button" hidden>Clear filters</button><label for="sort" class="sr-only">Sort problems</label><select id="sort" aria-label="Sort problems"><option value="submitted:desc">Newest submitted</option><option value="submitted:asc">Oldest submitted</option><option value="name:asc">Problem name</option><option value="rating:asc">Rating: low to high</option><option value="rating:desc">Rating: high to low</option><option value="submission_count:desc">Most submissions</option></select></div></div>
+      <div id="table-container" class="table-scroll"><table><thead><tr><th data-key="submitted"><button>Last submitted</button></th><th data-key="name"><button>Problem</button></th><th data-key="rating" class="numeric"><button>Rating</button></th><th data-key="tags"><button>Tags</button></th><th data-key="submission_count" class="numeric"><button>Submissions</button></th><th data-key="outcome"><button>Outcome</button></th><th data-key="failure_mode"><button>Failure Mode</button></th><th data-key="key_insight"><button>Key Insight</button></th></tr></thead><tbody id="rows"></tbody></table></div>
+      <div id="cards" class="cards" hidden></div>
+      <div id="empty" class="empty" hidden><div class="empty-icon" aria-hidden="true">{ }</div><h2 id="empty-title">No problems logged yet</h2><p id="empty-copy">Submit with CPH, then refresh this page.</p></div>
+    </section>
+    <footer><span>Click a linked problem name to open its code in VS Code.</span><span>Reviews stay optional. Edit them from the open solution’s pencil button.</span></footer>
+  </main>
+</body></html>
