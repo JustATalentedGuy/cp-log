@@ -19,7 +19,8 @@ def package(root):
 <Assets><Asset Type="Microsoft.VisualStudio.Code.Manifest" Path="extension/package.json" Addressable="true"/></Assets>
 </PackageManifest>'''
     extensions = {"json": "application/json", "vsixmanifest": "text/xml", "js": "application/javascript",
-                  "css": "text/css", "html": "text/html", "py": "text/plain", "md": "text/markdown"}
+                  "css": "text/css", "html": "text/html", "py": "text/plain", "md": "text/markdown",
+                  "png": "image/png"}
     content_types = ('<?xml version="1.0" encoding="utf-8"?>'
         '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
         ''.join(f'<Default Extension="{extension}" ContentType="{content_type}"/>'
@@ -28,6 +29,7 @@ def package(root):
     for directory in ("cp_log", "extension", "web"):
         files.extend(path for path in (root / directory).rglob("*")
                      if path.is_file() and path.suffix in (".py", ".js", ".css", ".html"))
+    files.extend(path for path in (root / "screenshots").glob("*.png") if path.is_file())
     output = root / "dist" / "cp-log.vsix"
     output.parent.mkdir(exist_ok=True)
     with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED) as archive:

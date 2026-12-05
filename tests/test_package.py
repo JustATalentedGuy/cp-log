@@ -21,6 +21,9 @@ class PackagePrivacyTests(unittest.TestCase):
                 (root / name).mkdir()
                 (root / name / filename).write_text("application fixture", encoding="utf-8")
                 (root / name / "log.sqlite").write_text("PRIVATE: do not package", encoding="utf-8")
+            (root / "screenshots").mkdir()
+            (root / "screenshots" / "example.png").write_bytes(b"documentation image fixture")
+            (root / "screenshots" / "log.sqlite").write_text("PRIVATE: do not package", encoding="utf-8")
             with contextlib.redirect_stdout(io.StringIO()):
                 output = package(root)
             with zipfile.ZipFile(output) as archive:
@@ -29,5 +32,6 @@ class PackagePrivacyTests(unittest.TestCase):
                     "extension/package.json", "extension/README.md",
                     "extension/cp_log/__init__.py", "extension/extension/extension.js",
                     "extension/web/index.html",
+                    "extension/screenshots/example.png",
                 })
                 self.assertFalse(any(b"PRIVATE: do not package" in archive.read(name) for name in archive.namelist()))
