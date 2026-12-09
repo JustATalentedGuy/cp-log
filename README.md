@@ -15,6 +15,8 @@ Review what you learned when it is useful.
 No AI service, pip/npm dependencies or time tracking. Opening your solution folder
 alone starts no CP Log backend or network work.
 
+CP Log is available under the [MIT License](LICENSE).
+
 ![Problem Log table with search, filters, submission statistics and Excel export](screenshots/problem-log-table.png)
 
 ## Setup — Windows
