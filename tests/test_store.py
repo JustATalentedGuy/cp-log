@@ -33,6 +33,7 @@ class LogIntegrityTests(unittest.TestCase):
         self.assertEqual(self.store.record_submissions([submission(), submission()]), 0)
         row, = self.store.problems()
         self.assertEqual(row["submission_count"], 1)
+        self.assertEqual(row["platform"], "codeforces")
         self.assertEqual(row["outcome"], "Solved-after-hint")
         self.assertEqual(row["key_insight"], "Compare adjacent values → sorted?")
         self.assertEqual(self.store.linked_code(row["problem_id"]), str(self.code.resolve()))
@@ -151,6 +152,43 @@ class LogIntegrityTests(unittest.TestCase):
         with closing(sqlite3.connect(self.store.database)) as db:
             tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         self.assertEqual(tables, {"problems", "submissions"})
+
+    def test_codechef_manual_receipts_are_platform_aware_and_count_each_confirmed_click(self):
+        code = {"problem_id": "codechef:EXAM_RESULT", "url": "https://www.codechef.com/problems/EXAM_RESULT",
+                "name": "Exam Result", "code_path": str(self.code)}
+        first = self.store.record_manual_codechef(code=code, verdict="WRONG_ANSWER", submitted_at=1700000000)
+        second = self.store.record_manual_codechef(code=code, verdict="OK", submitted_at=1700000020)
+        row, = self.store.problems()
+        self.assertNotEqual(first["submission_id"], second["submission_id"])
+        self.assertLess(first["submission_id"], 0)
+        self.assertEqual(row["platform"], "codechef")
+        self.assertEqual(row["url"], code["url"])
+        self.assertEqual(row["submission_count"], 2)
+        self.assertEqual(row["last_submitted"], 1700000020)
+        self.assertTrue(row["accepted"])
+
+    def test_codechef_receipt_rejects_mismatched_identity_and_outside_code(self):
+        code = {"problem_id": "codechef:OTHER", "url": "https://www.codechef.com/problems/EXAM_RESULT",
+                "name": "Exam Result", "code_path": str(self.code)}
+        with self.assertRaises(ValueError):
+            self.store.record_manual_codechef(code=code, verdict="OK", submitted_at=1700000000)
+        code["problem_id"] = "codechef:EXAM_RESULT"
+        code["code_path"] = str(self.root / "outside.py")
+        with self.assertRaises(ValueError):
+            self.store.record_manual_codechef(code=code, verdict="OK", submitted_at=1700000000)
+        self.assertEqual(self.store.stats()["recorded_submissions"], 0)
+
+    def test_old_schema_migrates_existing_rows_to_codeforces(self):
+        database = self.root / "legacy.sqlite"
+        with closing(sqlite3.connect(database)) as db:
+            db.executescript("""CREATE TABLE problems (problem_id TEXT PRIMARY KEY,url TEXT NOT NULL,name TEXT NOT NULL,
+                rating INTEGER,tags TEXT NOT NULL DEFAULT '[]',imported_date TEXT,code_path TEXT,
+                outcome TEXT NOT NULL DEFAULT '',failure_mode TEXT NOT NULL DEFAULT '',key_insight TEXT NOT NULL DEFAULT '');
+                CREATE TABLE submissions (submission_id INTEGER PRIMARY KEY,problem_id TEXT NOT NULL,
+                submitted_at INTEGER NOT NULL,verdict TEXT);
+                INSERT INTO problems(problem_id,url,name) VALUES('codeforces:1:A','https://codeforces.com/problemset/problem/1/A','A');""")
+        migrated = Store(database, self.workspace)
+        self.assertEqual(migrated.problems()[0]["platform"], "codeforces")
 
 
 if __name__ == "__main__":

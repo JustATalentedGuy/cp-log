@@ -1,8 +1,8 @@
 {
   "name": "cp-log",
   "displayName": "CP Log",
-  "description": "A small local Codeforces problem log for Python and C++ with optional reviews.",
-  "version": "0.3.3",
+  "description": "A small local Codeforces and CodeChef problem log for Python and C++ with optional reviews.",
+  "version": "0.4.0",
   "publisher": "cp-log-local",
   "repository": {"type": "git", "url": "https://github.com/JustATalentedGuy/cp-log.git"},
   "bugs": {"url": "https://github.com/JustATalentedGuy/cp-log/issues"},
@@ -15,6 +15,7 @@
   "contributes": {
     "commands": [
       {"command": "cpLog.submit", "title": "CP Log: Submit & Log"},
+      {"command": "cpLog.logCodeChef", "title": "Log CodeChef Submission", "category": "CP Log", "icon": "$(cloud-upload)"},
       {"command": "cpLog.reviewCurrent", "title": "Review Current Problem", "category": "CP Log", "icon": "$(edit)"},
       {"command": "cpLog.openLog", "title": "Open Problem Log", "category": "CP Log", "icon": "$(book)"},
       {"command": "cpLog.export", "title": "Export Excel", "category": "CP Log", "icon": "$(export)"},
@@ -23,6 +24,7 @@
     ],
     "menus": {
       "editor/title": [
+        {"command": "cpLog.logCodeChef", "when": "isWorkspaceTrusted && resourceScheme == file && resourceExtname =~ /\\.(py|cpp|cc|cxx)$/", "group": "navigation@8"},
         {"command": "cpLog.reviewCurrent", "when": "isWorkspaceTrusted && resourceScheme == file && resourceExtname =~ /\\.(py|cpp|cc|cxx)$/", "group": "navigation@9"},
         {"command": "cpLog.openLog", "when": "isWorkspaceTrusted && resourceScheme == file && resourceExtname =~ /\\.(py|cpp|cc|cxx)$/", "group": "navigation@10"}
       ],

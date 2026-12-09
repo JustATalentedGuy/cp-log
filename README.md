@@ -1,11 +1,12 @@
 # CP Log
 
-A small, local Codeforces problem journal for competitive programmers who solve
+A small, local Codeforces and CodeChef problem journal for competitive programmers who solve
 in **VS Code with Competitive Programming Helper (CPH)**. Submit normally, keep
 the problem details automatically, and write down what you learned whenever useful.
 
-- **Python and C++** through CPH's existing Submit button.
-- **Automatic history:** problem names, links, dates, ratings, tags and submission counts.
+- **Python and C++** in the same solution folder.
+- **CodeChef support:** submit manually, then record the result from the open solution.
+- **Automatic Codeforces history:** problem names, links, dates, ratings, tags and submission counts.
 - **Optional reviews:** Outcome, Failure Mode and Key Insight, edited in VS Code.
 - **Table and card views** with simple search, filters and links to your local code.
 - **Excel export:** one formatted, filterable Problem Log sheet.
@@ -34,7 +35,8 @@ existing **solution folder** is where you solve problems and use the installed t
 | [Competitive Companion](https://github.com/jmerle/competitive-companion#readme) | Install in your browser to import problems into CPH. |
 | [cph-submit](https://github.com/agrawal-d/cph-submit#readme) | Install in that browser for CPH's Codeforces Submit button. |
 
-Sign in to Codeforces in your browser. Keep any working CPH compiler settings;
+For Codeforces, sign in to Codeforces in your browser. CodeChef submissions are
+submitted manually on CodeChef. Keep any working CPH compiler settings;
 its [user guide](https://github.com/agrawal-d/cph/blob/main/docs/user-guide.md)
 covers running and submitting solutions.
 
@@ -108,16 +110,16 @@ Use forward slashes; keep your other settings.
 In CPH settings, choose the appropriate **Submission Compiler** for Python/C++;
 this selects the Codeforces compiler, separately from your local executable.
 
-Finally, run **Ctrl+Shift+P → CP Log: Set Codeforces Handle**. Enter your public
-handle once. CP Log imports all available public submissions; no password or API
-key is needed. You are ready to solve.
+For Codeforces history, run **Ctrl+Shift+P → CP Log: Set Codeforces Handle** and
+enter your public handle once. CP Log imports available public submissions; no
+password or API key is needed. CodeChef can be logged without this step.
 
 ## Everyday use
 
 ### Solve and submit
 
-Open a Codeforces problem and click Competitive Companion's **green +** to send
-it to CPH. Choose Python or C++, solve it, and run the testcases.
+Open a problem and click Competitive Companion's **green +** to send it to CPH.
+Choose Python or C++, solve it, and run the testcases.
 
 <details>
 <summary>See where to import a problem</summary>
@@ -126,9 +128,16 @@ it to CPH. Choose Python or C++, solve it, and run the testcases.
 
 </details>
 
-Use CPH's **existing Submit button or shortcut** and complete submission in your
-browser. CP Log confirms the official receipt automatically; no review form
-interrupts you. Cancelled submissions are not counted.
+For Codeforces, use CPH's **existing Submit button or shortcut** and complete
+submission in your browser. CP Log confirms the official receipt automatically;
+cancelled submissions are not counted.
+
+For CodeChef, submit the open solution yourself on CodeChef. Back in VS Code, click
+the **cloud — Log CodeChef Submission** button and choose the verdict you received.
+This records the time, problem link/name and code file from CPH, plus one submission
+count. The verdict is user-confirmed; no CodeChef API result is claimed. CodeChef
+rating and tags are left blank because they are not available in the CPH submission
+context. You can still fill in the optional review later.
 
 ![CPH testcase results and its existing Submit button](screenshots/cph-test-and-submit.png)
 
@@ -162,8 +171,9 @@ sort, or click a linked problem name to open its code in VS Code.
 
 ![Open Problem Log book button in the editor toolbar](screenshots/open-problem-log-button.png)
 
-Opening the log or clicking **Refresh** also catches submissions made elsewhere or
-while VS Code was closed. **CP Log: Sync Account** rechecks the full public history.
+Opening the log or clicking **Refresh** also catches Codeforces submissions made
+elsewhere or while VS Code was closed. **CP Log: Sync Account** rechecks the full
+public Codeforces history. CodeChef submissions are added when you record them.
 Each problem has one row; repeated submissions update its count.
 
 **Export Excel** downloads every logged problem, regardless of current filters.
@@ -184,4 +194,5 @@ Logs are separate per solution folder and stored locally. **Export Excel → Sho
 Folder** locates the database and workbook; back up that folder with VS Code closed.
 Moving your solution folder changes its log identity. CP Log uploads neither source
 code nor review text; CPH/browser extensions handle submission separately. Only
-public, supported Codeforces metadata can be imported.
+public, supported Codeforces metadata can be imported. CodeChef records are manual;
+they are not backfilled from a CodeChef account.

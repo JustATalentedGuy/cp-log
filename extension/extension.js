@@ -6,6 +6,12 @@ const crypto = require('node:crypto');
 const {Backend} = require('./backend');
 const {readContext, problemId} = require('./context');
 
+const CHEF_VERDICTS = [
+  {label: 'Accepted', value: 'OK'}, {label: 'Wrong Answer', value: 'WRONG_ANSWER'},
+  {label: 'Time Limit Exceeded', value: 'TIME_LIMIT_EXCEEDED'}, {label: 'Runtime Error', value: 'RUNTIME_ERROR'},
+  {label: 'Compilation Error', value: 'COMPILATION_ERROR'}, {label: 'Other', value: 'OTHER'},
+];
+
 let currentWatch, status, generation = 0;
 const backends = new Map();
 
@@ -138,6 +144,27 @@ async function review(context, resource) {
   panel.onDidDispose(() => { disposed = true; listener.dispose(); });
 }
 
+async function logCodeChef(context, resource) {
+  const folder = rootForEditor(resource);
+  const capture = activeContext(folder, resource);
+  if (!capture.problem_id.startsWith('codechef:')) {
+    throw new Error('Open a CodeChef problem in CPH and submit it on CodeChef first.');
+  }
+  const verdict = await vscode.window.showQuickPick(CHEF_VERDICTS, {
+    title: `Record CodeChef result · ${capture.name || capture.problem_id.slice(9)}`,
+    placeHolder: 'Choose the verdict from your completed CodeChef submission',
+    ignoreFocusOut: true,
+  });
+  if (!verdict) return;
+  const backend = getBackend(context, folder);
+  const result = await backend.request('manual_codechef', {
+    code: capture, verdict: verdict.value, submitted_at: Math.floor(Date.now() / 1000),
+  }).promise;
+  showStatus('$(check) CP Log: CodeChef logged', 'Manually recorded from the verdict you selected. CodeChef did not confirm this through an API.');
+  vscode.window.showInformationMessage(`CP Log: recorded CodeChef ${verdict.label}.`);
+  return result;
+}
+
 async function syncAccount(backend) {
   showStatus('$(sync~spin) CP Log: syncing account');
   const result = await backend.request('sync', {full: true}, event => {
@@ -160,6 +187,7 @@ function activate(context) {
     'cpLog.submit': () => vscode.commands.executeCommand('cph.submitToCodeForces'),
     'cpLog.captureSubmission': receipt => captureSubmission(context, receipt),
     'cpLog.reviewCurrent': resource => review(context, resource),
+    'cpLog.logCodeChef': resource => logCodeChef(context, resource),
     'cpLog.openLog': async resource => {
       const backend = getBackend(context, rootForEditor(resource));
       const url = await backend.openPage();
@@ -210,4 +238,4 @@ function deactivate() {
   status = undefined;
 }
 
-module.exports = {activate, deactivate};
+module.exports = {activate, deactivate, logCodeChef};

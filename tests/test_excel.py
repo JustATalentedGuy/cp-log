@@ -37,16 +37,32 @@ class ExcelTests(unittest.TestCase):
             self.assertNotIn("t", cells["A5"].attrib)
             self.assertAlmostEqual(float(cells["A5"].find(f"{{{NS}}}v").text),
                 (datetime.fromtimestamp(1700000000)-datetime(1899,12,30)).total_seconds()/86400)
-            self.assertEqual(cells["C5"].find(f"{{{NS}}}v").text, "800")
-            self.assertEqual(cells["E5"].find(f"{{{NS}}}v").text, "1")
+            self.assertEqual(cells["C5"].find(f".//{{{NS}}}t").text, "Codeforces")
+            self.assertEqual(cells["D5"].find(f"{{{NS}}}v").text, "800")
+            self.assertEqual(cells["F5"].find(f"{{{NS}}}v").text, "1")
             self.assertEqual(sheet.find(f".//{{{NS}}}pane").attrib["ySplit"], "4")
             table = ET.fromstring(archive.read("xl/tables/table1.xml"))
-            self.assertEqual(table.find(f"{{{NS}}}autoFilter").attrib["ref"], "A4:I5")
+            self.assertEqual(table.find(f"{{{NS}}}autoFilter").attrib["ref"], "A4:J5")
             links = archive.read("xl/worksheets/_rels/sheet1.xml.rels").decode()
             self.assertIn("https://codeforces.com/problemset/problem/1903/A", links)
             self.assertIn("vscode://file/", links)
             self.assertIn("%231.cpp", links)
             self.assertNotIn("Time Taken", archive.read("xl/worksheets/sheet1.xml").decode())
+
+    def test_codechef_platform_and_local_code_link_export_to_correct_columns(self):
+        self.store.record_manual_codechef(code={"problem_id": "codechef:EXAM_RESULT",
+            "url": "https://www.codechef.com/problems/EXAM_RESULT", "name": "Exam Result",
+            "code_path": str(self.code)}, verdict="OK", submitted_at=1700000010)
+        rows = display_rows(self.store)
+        chef = next(row for row in rows if row["platform"] == "codechef")
+        with zipfile.ZipFile(io.BytesIO(workbook_bytes(rows))) as archive:
+            sheet = ET.fromstring(archive.read("xl/worksheets/sheet1.xml"))
+            cells = {item.attrib["r"]: item for item in sheet.findall(f".//{{{NS}}}c")}
+            self.assertEqual(cells["C5"].find(f".//{{{NS}}}t").text, "CodeChef")
+            self.assertEqual(cells["J5"].find(f".//{{{NS}}}t").text, self.code.name)
+            links = archive.read("xl/worksheets/_rels/sheet1.xml.rels").decode()
+            self.assertIn("https://www.codechef.com/problems/EXAM_RESULT", links)
+            self.assertIn("vscode://file/", links)
 
     def test_manual_text_is_literal_unicode_and_blank_reviews_stay_blank(self):
         insight = '=HYPERLINK("https://invalid.test","text")\n保留 < & _x000A_\x01'
@@ -55,11 +71,11 @@ class ExcelTests(unittest.TestCase):
             sheet = ET.fromstring(archive.read("xl/worksheets/sheet1.xml"))
             self.assertFalse(sheet.findall(f".//{{{NS}}}f"))
             cells = {cell.attrib["r"]: cell for cell in sheet.findall(f".//{{{NS}}}c")}
-            self.assertEqual(cells["H5"].attrib["t"], "inlineStr")
-            self.assertIn("保留 < &", cells["H5"].find(f".//{{{NS}}}t").text)
-            self.assertIn("_x005F_x000A_", cells["H5"].find(f".//{{{NS}}}t").text)
-            self.assertIn("_x0001_", cells["H5"].find(f".//{{{NS}}}t").text)
-            self.assertIsNone(cells["F5"].find(f".//{{{NS}}}t"))
+            self.assertEqual(cells["I5"].attrib["t"], "inlineStr")
+            self.assertIn("保留 < &", cells["I5"].find(f".//{{{NS}}}t").text)
+            self.assertIn("_x005F_x000A_", cells["I5"].find(f".//{{{NS}}}t").text)
+            self.assertIn("_x0001_", cells["I5"].find(f".//{{{NS}}}t").text)
+            self.assertIsNone(cells["G5"].find(f".//{{{NS}}}t"))
 
     def test_locked_workbook_never_loses_saved_review_or_destroys_previous_snapshot(self):
         self.assertFalse(refresh_export(self.store)["export_pending"])
@@ -91,7 +107,7 @@ class ExcelTests(unittest.TestCase):
         with zipfile.ZipFile(io.BytesIO(workbook_bytes([]))) as archive:
             self.assertIsNone(archive.testzip())
             table = ET.fromstring(archive.read("xl/tables/table1.xml"))
-            self.assertEqual(table.attrib["ref"], "A4:I5")
+            self.assertEqual(table.attrib["ref"], "A4:J5")
         value, style = excel_date({"last_submitted": None, "imported_date": "2026-12-04"})
         self.assertEqual(style, 8)
         self.assertEqual(value, int(value))

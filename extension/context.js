@@ -7,9 +7,14 @@ const normalized = value => process.platform === 'win32' ? value.toLowerCase() :
 
 function problemId(raw) {
   const url = new URL(raw);
+  if (url.protocol === 'https:' && (url.hostname === 'codechef.com' || url.hostname === 'www.codechef.com')) {
+    const match = url.pathname.match(/^\/problems\/([A-Z0-9_]+)\/?$/i);
+    if (!match) throw new Error('This CodeChef problem URL is not supported.');
+    return `codechef:${match[1].toUpperCase()}`;
+  }
   if (!['https:', 'http:'].includes(url.protocol) ||
       !(url.hostname === 'codeforces.com' || url.hostname.endsWith('.codeforces.com'))) {
-    throw new Error('This CPH problem is not a Codeforces problem.');
+    throw new Error('This CPH problem is not Codeforces or CodeChef.');
   }
   const match = url.pathname.match(/^\/(?:contest|gym)\/(\d+)\/problem\/([a-z][a-z0-9]*)\/?$/i) ||
     url.pathname.match(/^\/problemset\/(?:problem|gymProblem)\/(\d+)\/([a-z][a-z0-9]*)\/?$/i);
@@ -40,11 +45,14 @@ function readContext(workspace, file, saveLocation = '') {
     normalized(name).startsWith(normalized(prefix)) && name.endsWith('.prob'));
   names.sort((a, b) => Number(b === exact) - Number(a === exact));
   const matches = [];
-  for (const name of names) {
-    const raw = jsonFile(path.join(directory, name));
+  for (const metadataName of names) {
+    const raw = jsonFile(path.join(directory, metadataName));
     if (typeof raw.srcPath !== 'string' ||
         normalized(path.resolve(raw.srcPath)) !== normalized(path.resolve(file))) continue;
-    matches.push({problem_id: problemId(raw.url), code_path: path.resolve(file)});
+    const id = problemId(raw.url);
+    let name = typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim() : '';
+    if (!name && id.startsWith('codechef:')) name = id.slice('codechef:'.length).replaceAll('_', ' ');
+    matches.push({problem_id: id, url: new URL(raw.url).href.replace(/\/$/, ''), name, code_path: path.resolve(file)});
   }
   if (!matches.length) throw new Error('No matching CPH problem metadata was found for this file.');
   if (new Set(matches.map(item => item.problem_id)).size !== 1) {

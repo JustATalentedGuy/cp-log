@@ -16,10 +16,13 @@ FAILURE_MODES = (
     "misread", "wrong-approach", "missed-technique", "missed-insight", "edge-case",
     "implementation", "time-pressure", "overcomplicated",
 )
+CODECHEF_VERDICTS = ("OK", "WRONG_ANSWER", "TIME_LIMIT_EXCEEDED", "RUNTIME_ERROR",
+                     "COMPILATION_ERROR", "OTHER")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS problems (
     problem_id TEXT PRIMARY KEY,
+    platform TEXT NOT NULL DEFAULT 'codeforces',
     url TEXT NOT NULL,
     name TEXT NOT NULL,
     rating INTEGER,
@@ -94,6 +97,9 @@ class Store:
         self.database.parent.mkdir(parents=True, exist_ok=True)
         with self.connection() as db:
             db.executescript(SCHEMA)
+            columns = {row[1] for row in db.execute("PRAGMA table_info(problems)")}
+            if "platform" not in columns:
+                db.execute("ALTER TABLE problems ADD COLUMN platform TEXT NOT NULL DEFAULT 'codeforces'")
 
     @contextmanager
     def connection(self):
@@ -143,8 +149,8 @@ class Store:
                 ).fetchone()
                 is_latest = not latest or (record["submitted_at"], record["submission_id"]) >= tuple(latest)
                 db.execute(
-                    "INSERT INTO problems(problem_id, url, name, rating, tags) "
-                    "VALUES(:problem_id, :url, :name, :rating, :tags) ON CONFLICT DO NOTHING", record,
+                    "INSERT INTO problems(problem_id, platform, url, name, rating, tags) "
+                    "VALUES(:problem_id, 'codeforces', :url, :name, :rating, :tags) ON CONFLICT DO NOTHING", record,
                 )
                 if is_latest:
                     db.execute(
@@ -166,6 +172,42 @@ class Store:
                     )
                 added += int(existing is None)
         return added
+
+    def record_manual_codechef(self, *, code, verdict, submitted_at):
+        """Record a user-confirmed CodeChef receipt without pretending it came from an API."""
+        if verdict not in CODECHEF_VERDICTS:
+            raise ValueError("Choose a supported CodeChef verdict")
+        if type(submitted_at) is not int or submitted_at <= 0:
+            raise ValueError("Submission time must be a positive integer")
+        if not isinstance(code, dict):
+            raise ValueError("Missing CodeChef problem context")
+        problem_id, url, name = code.get("problem_id"), code.get("url"), code.get("name")
+        if not isinstance(problem_id, str) or not problem_id.startswith("codechef:"):
+            raise ValueError("This is not a CodeChef problem")
+        if not isinstance(url, str) or not re.fullmatch(r"https://(?:www\.)?codechef\.com/problems/[A-Za-z0-9_]+/?", url):
+            raise ValueError("Unsupported CodeChef problem URL")
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("Missing CodeChef problem name")
+        try:
+            code_path = self._code_path(code.get("code_path"))
+        except (TypeError, OSError) as error:
+            raise ValueError("Code must be an existing file inside the workspace") from error
+        if problem_id != "codechef:" + url.rstrip("/").rsplit("/", 1)[-1].upper():
+            raise ValueError("CodeChef problem identity does not match its URL")
+        with self.connection() as db:
+            row = db.execute("SELECT code_path FROM problems WHERE problem_id=?", (problem_id,)).fetchone()
+            if row:
+                db.execute("UPDATE problems SET platform='codechef',url=?,name=?,code_path=? WHERE problem_id=?",
+                           (url, name.strip(), code_path, problem_id))
+            else:
+                db.execute("INSERT INTO problems(problem_id,platform,url,name,code_path) VALUES(?,'codechef',?,?,?)",
+                           (problem_id, url, name.strip(), code_path))
+            # Official Codeforces IDs are positive. Negative local IDs keep manual
+            # CodeChef receipts unique without fabricating an upstream ID.
+            local_id = min(0, db.execute("SELECT COALESCE(MIN(submission_id),0) FROM submissions").fetchone()[0]) - 1
+            db.execute("INSERT INTO submissions(submission_id,problem_id,submitted_at,verdict) VALUES(?,?,?,?)",
+                       (local_id, problem_id, submitted_at, verdict))
+        return {"problem_id": problem_id, "submission_id": local_id}
 
     def save_review(self, problem_id, **fields):
         """Edit only supplied review fields; empty strings explicitly clear them."""
@@ -202,12 +244,15 @@ class Store:
                        COALESCE(MAX(s.verdict = 'OK'), 0) AS accepted,
                        (SELECT submission_id FROM submissions newest
                         WHERE newest.problem_id = p.problem_id
-                        ORDER BY submitted_at DESC, submission_id DESC LIMIT 1) AS last_submission_id
+                        ORDER BY submitted_at DESC,
+                                 CASE WHEN submission_id < 0 THEN -submission_id ELSE submission_id END DESC
+                        LIMIT 1) AS last_submission_id
                 FROM problems p LEFT JOIN submissions s ON s.problem_id=p.problem_id
                 GROUP BY p.problem_id
                 ORDER BY COALESCE(MAX(s.submitted_at),
                                   unixepoch(p.imported_date), 0) DESC,
-                         last_submission_id DESC, p.problem_id
+                         CASE WHEN last_submission_id < 0 THEN -last_submission_id ELSE last_submission_id END DESC,
+                         p.problem_id
             """).fetchall()
         result = []
         for row in rows:

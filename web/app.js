@@ -31,7 +31,8 @@ function safeHref(raw, code = false) {
   try {
     const url = new URL(raw);
     if (code ? url.protocol === 'vscode:' && url.hostname === 'file' :
-      url.protocol === 'https:' && (url.hostname === 'codeforces.com' || url.hostname.endsWith('.codeforces.com'))) return url.href;
+      url.protocol === 'https:' && (url.hostname === 'codeforces.com' || url.hostname.endsWith('.codeforces.com') ||
+        url.hostname === 'codechef.com' || url.hostname === 'www.codechef.com')) return url.href;
   } catch {}
   return null;
 }
@@ -45,7 +46,7 @@ function problem(record, heading = false) {
   const meta = element('div', 'problem-meta');
   const official = safeHref(record.url);
   if (official) {
-    const external = element('a', '', 'Codeforces');
+    const external = element('a', '', record.platform === 'codechef' ? 'CodeChef' : 'Codeforces');
     external.href = official; external.target = '_blank'; external.rel = 'noreferrer noopener';
     meta.append(external);
   }
@@ -79,6 +80,7 @@ function tableRow(record) {
   const date = element('td', 'date', submitted.date);
   if (submitted.time) date.append(element('small', '', submitted.time));
   const name = element('td'); name.append(problem(record));
+  const platform = element('td'); platform.append(element('span', 'platform-badge', record.platform === 'codechef' ? 'CodeChef' : 'Codeforces'));
   const difficulty = element('td', 'numeric'); difficulty.append(rating(record));
   const tag = element('td'); tag.append(tags(record));
   const attempts = element('td', 'numeric', number(record.submission_count));
@@ -86,13 +88,14 @@ function tableRow(record) {
   const result = element('td'); result.append(outcome(record));
   const failure = element('td', record.failure_mode ? 'failure' : 'muted', record.failure_mode ? pretty(record.failure_mode) : '—');
   const insight = element('td', record.key_insight ? 'insight' : 'muted', record.key_insight || '—');
-  row.append(date, name, difficulty, tag, attempts, result, failure, insight);
+  row.append(date, name, platform, difficulty, tag, attempts, result, failure, insight);
   return row;
 }
 function card(record) {
   const item = element('article', 'card');
   const header = element('div', 'card-header'); header.append(problem(record, true), rating(record));
   const review = element('div', 'card-review'); review.append(outcome(record));
+  review.prepend(element('span', 'platform-badge', record.platform === 'codechef' ? 'CodeChef' : 'Codeforces'));
   if (record.failure_mode) review.append(element('span', 'failure', pretty(record.failure_mode)));
   const insight = element('p', record.key_insight ? 'insight' : 'insight muted', record.key_insight || 'No insight added. Review whenever it is useful.');
   const bottom = element('div', 'card-bottom');
@@ -101,7 +104,7 @@ function card(record) {
   return item;
 }
 function filters() {
-  return {query: $('search').value, tag: $('tag').value, outcome: $('outcome').value, failure: $('failure').value,
+  return {query: $('search').value, platform: $('platform').value, tag: $('tag').value, outcome: $('outcome').value, failure: $('failure').value,
     min: $('min').value, max: $('max').value, from: $('from').value, to: $('to').value};
 }
 function render() {
@@ -149,6 +152,7 @@ async function refresh(sync = false) {
     $('total').textContent = number(data.stats.problems);
     $('accepted').textContent = number(data.stats.accepted_problems);
     $('submissions').textContent = number(data.stats.recorded_submissions);
+    $('platform').value = chosen.platform;
     fillChoices('tag', [...new Set(data.problems.flatMap(row => row.tags))].sort(), 'All tags', chosen.tag);
     fillChoices('outcome', data.outcomes, 'All outcomes', chosen.outcome);
     fillChoices('failure', data.failure_modes, 'All failure modes', chosen.failure);
@@ -177,9 +181,9 @@ $('export').addEventListener('click', async () => {
   } catch (error) { notice(error.message, true); }
   finally { $('export').disabled = false; }
 });
-for (const id of ['search', 'tag', 'outcome', 'failure', 'min', 'max', 'from', 'to']) $(id).addEventListener('input', render);
+for (const id of ['search', 'platform', 'tag', 'outcome', 'failure', 'min', 'max', 'from', 'to']) $(id).addEventListener('input', render);
 $('clear').addEventListener('click', () => {
-  for (const id of ['search', 'tag', 'outcome', 'failure', 'min', 'max', 'from', 'to']) $(id).value = '';
+  for (const id of ['search', 'platform', 'tag', 'outcome', 'failure', 'min', 'max', 'from', 'to']) $(id).value = '';
   render();
 });
 $('filters-toggle').addEventListener('click', () => {
@@ -198,7 +202,7 @@ $('sort').addEventListener('change', () => {
 for (const header of document.querySelectorAll('th[data-key]')) header.querySelector('button').addEventListener('click', () => {
   const key = header.dataset.key;
   sort = {key, direction: sort.key === key ? (sort.direction === 'asc' ? 'desc' : 'asc') :
-    ['name', 'tags', 'outcome', 'failure_mode', 'key_insight'].includes(key) ? 'asc' : 'desc'};
+    ['name', 'platform', 'tags', 'outcome', 'failure_mode', 'key_insight'].includes(key) ? 'asc' : 'desc'};
   render();
 });
 refresh(true);

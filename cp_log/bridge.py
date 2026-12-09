@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 
 from .codeforces import APIError, account_page, validate_handle
-from .store import FAILURE_MODES, OUTCOMES, Store
+from .store import CODECHEF_VERDICTS, FAILURE_MODES, OUTCOMES, Store
 from .sync import sync_account, watch_submission
 from .excel import refresh_export
 from .sync_state import read_config, write_config
@@ -22,7 +22,7 @@ def execute(request, workspace, data_dir, *, emit_event=emit):
     if not isinstance(request, dict):
         raise ValueError("Expected a JSON object")
     action = request.get("action")
-    if action not in ("configure", "state", "sync", "watch", "review", "export"):
+    if action not in ("configure", "state", "sync", "watch", "review", "export", "manual_codechef"):
         raise ValueError("Unknown CP Log action")
     data_dir = Path(data_dir)
     config = read_config(data_dir)
@@ -41,6 +41,7 @@ def execute(request, workspace, data_dir, *, emit_event=emit):
     if action == "state":
         return {"handle": config.get("handle", ""), "problems": store.problems(),
                 "stats": store.stats(), "outcomes": OUTCOMES, "failure_modes": FAILURE_MODES,
+                "codechef_verdicts": CODECHEF_VERDICTS,
                 "history_complete": config.get("history_complete", False)}
     if action == "export":
         return {"status": "exported", **refresh_export(store, force=True)}
@@ -50,6 +51,10 @@ def execute(request, workspace, data_dir, *, emit_event=emit):
             raise ValueError("Review fields must be an object")
         store.save_review(request["problem_id"], **fields)
         return {"status": "saved", **refresh_export(store)}
+    if action == "manual_codechef":
+        receipt = store.record_manual_codechef(code=request.get("code"), verdict=request.get("verdict"),
+                                               submitted_at=request.get("submitted_at"))
+        return {"status": "recorded-manually", **receipt, **refresh_export(store)}
     handle = config.get("handle", "")
     if not handle:
         raise ValueError("Use CP Log: Set Codeforces Handle once before logging submissions.")

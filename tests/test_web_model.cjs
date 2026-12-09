@@ -3,9 +3,9 @@ const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {selectRows} = require('../web/model');
 const rows = [
-  {name:'Alpha', problem_id:'codeforces:1:A', url:'', tags:['math'], rating:800, outcome:'', failure_mode:'', key_insight:'Think backwards', last_submitted:1700000000, submission_count:2},
-  {name:'Beta', problem_id:'codeforces:2:A', url:'', tags:['dp'], rating:1600, outcome:'Solved-after-hint', failure_mode:'edge-case', key_insight:'Check zero', last_submitted:1700000010, submission_count:1},
-  {name:'Gamma', problem_id:'codeforces:3:A', url:'', tags:[], rating:null, outcome:'', failure_mode:'', key_insight:'', last_submitted:null, imported_date:'2026-12-04', submission_count:0},
+  {name:'Alpha', problem_id:'codeforces:1:A', platform:'codeforces', url:'', tags:['math'], rating:800, outcome:'', failure_mode:'', key_insight:'Think backwards', last_submitted:1700000000, submission_count:2},
+  {name:'Beta', problem_id:'codeforces:2:A', platform:'codeforces', url:'', tags:['dp'], rating:1600, outcome:'Solved-after-hint', failure_mode:'edge-case', key_insight:'Check zero', last_submitted:1700000010, submission_count:1},
+  {name:'Gamma', problem_id:'codechef:EXAM', platform:'codechef', url:'', tags:[], rating:null, outcome:'', failure_mode:'', key_insight:'', last_submitted:null, imported_date:'2026-12-04', submission_count:0},
 ];
 const select = (filters, sort={key:'submitted',direction:'desc'}) => selectRows(rows,filters,sort).map(row=>row.name);
 test('search matches ordinary text and insights without query syntax',()=>{
@@ -23,4 +23,8 @@ test('sorts numeric values while leaving missing ratings last in either directio
   assert.deepEqual(select({}, {key:'rating',direction:'desc'}),['Beta','Alpha','Gamma']);
   assert.deepEqual(select({}, {key:'submission_count',direction:'desc'}),['Alpha','Beta','Gamma']);
   assert.deepEqual(select({}, {key:'name',direction:'desc'}),['Gamma','Beta','Alpha']);
+});
+test('filters by platform independently of the simple search and other filters',()=>{
+  assert.deepEqual(select({platform:'codechef'}),['Gamma']);
+  assert.deepEqual(select({platform:'codeforces'}),['Beta','Alpha']);
 });

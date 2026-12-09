@@ -15,6 +15,7 @@
       const date = dateKey(row);
       return (!query || [row.name, row.problem_id, row.url, ...row.tags, row.outcome,
         row.failure_mode, row.key_insight].join(' ').toLocaleLowerCase().includes(query)) &&
+        (!filters.platform || row.platform === filters.platform) &&
         (!filters.tag || row.tags.includes(filters.tag)) &&
         (!filters.outcome || (filters.outcome === 'unreviewed' ? !row.outcome : row.outcome === filters.outcome)) &&
         (!filters.failure || row.failure_mode === filters.failure) &&

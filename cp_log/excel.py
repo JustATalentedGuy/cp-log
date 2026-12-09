@@ -18,7 +18,7 @@ REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 PKG = "http://schemas.openxmlformats.org/package/2006/relationships"
 ET.register_namespace("", NS)
 ET.register_namespace("r", REL)
-HEADERS = ("Last submitted", "Problem", "Rating", "Tags", "Submissions", "Outcome",
+HEADERS = ("Last submitted", "Problem", "Platform", "Rating", "Tags", "Submissions", "Outcome",
            "Failure Mode", "Key Insight", "Code")
 OUTPUT_NAME = "Problem Log.xlsx"
 
@@ -107,44 +107,45 @@ def workbook_bytes(rows):
         raise ValueError("The log exceeds Excel's worksheet row limit")
     sheet = ET.Element("{" + NS + "}worksheet")
     last_row = max(5, len(rows) + 4)
-    node(sheet, "dimension", {"ref": f"A1:I{last_row}"})
+    node(sheet, "dimension", {"ref": f"A1:J{last_row}"})
     view = node(node(sheet, "sheetViews"), "sheetView", {"workbookViewId": "0", "showGridLines": "0"})
     node(view, "pane", {"ySplit": "4", "topLeftCell": "A5", "activePane": "bottomLeft", "state": "frozen"})
     node(sheet, "sheetFormatPr", {"defaultRowHeight": "20"})
     columns = node(sheet, "cols")
-    for index, width in enumerate((23, 34, 11, 30, 15, 24, 23, 62, 36), 1):
+    for index, width in enumerate((23, 34, 14, 11, 30, 15, 24, 23, 62, 36), 1):
         node(columns, "col", {"min": str(index), "max": str(index), "width": str(width), "customWidth": "1"})
     data = node(sheet, "sheetData")
     title = node(data, "row", {"r": "1", "ht": "38", "customHeight": "1"})
-    for letter in "ABCDEFGHI":
+    for letter in "ABCDEFGHIJ":
         cell(title, letter + "1", "Problem Log" if letter == "A" else None, 1)
     subtitle = node(data, "row", {"r": "2", "ht": "24", "customHeight": "1"})
     cell(subtitle, "A2", "Saved snapshot. Edit reviews in VS Code. Counts include recorded submissions; times use this computer's local timezone.", 2)
     header = node(data, "row", {"r": "4", "ht": "27", "customHeight": "1"})
-    for letter, text in zip("ABCDEFGHI", HEADERS):
+    for letter, text in zip("ABCDEFGHIJ", HEADERS):
         cell(header, letter + "4", text, 3)
     links = []
     for number, record in enumerate(rows, 5):
         row = node(data, "row", {"r": str(number), "ht": "36", "customHeight": "1"})
         submitted, date_style = excel_date(record)
-        values = (submitted, record["name"], record["rating"], ", ".join(record["tags"]),
-                  record["submission_count"], record["outcome"], record["failure_mode"],
-                  record["key_insight"], record.get("code_name") or "Unavailable")
-        styles = (date_style, 9 if record.get("url") else 4, 6, 4, 5, 4, 4, 4,
+        values = (submitted, record["name"], "CodeChef" if record["platform"] == "codechef" else "Codeforces",
+                  record["rating"], ", ".join(record["tags"]), record["submission_count"],
+                  record["outcome"], record["failure_mode"], record["key_insight"],
+                  record.get("code_name") or "Unavailable")
+        styles = (date_style, 9 if record.get("url") else 4, 4, 6, 4, 5, 4, 4, 4,
                   9 if record.get("code_uri") else 4)
         # Tags and long names can require more space than an empty insight.
         # Fit every wrapped text column instead of clipping those rows.
         lines = max(wrapped_lines(value, width)
-                    for value, width in zip(values, (23, 34, 11, 30, 15, 24, 23, 62, 36)))
+                    for value, width in zip(values, (23, 34, 14, 11, 30, 15, 24, 23, 62, 36)))
         row.set("ht", str(min(409, max(36, lines * 16 + 8))))
-        for letter, value, style in zip("ABCDEFGHI", values, styles):
+        for letter, value, style in zip("ABCDEFGHIJ", values, styles):
             cell(row, letter + str(number), value, style)
-        for letter, target in (("B", record.get("url")), ("I", record.get("code_uri"))):
+        for letter, target in (("B", record.get("url")), ("J", record.get("code_uri"))):
             if target:
                 links.append((f"{letter}{number}", target))
     merged = node(sheet, "mergeCells", {"count": "2"})
-    node(merged, "mergeCell", {"ref": "A1:I1"})
-    node(merged, "mergeCell", {"ref": "A2:I2"})
+    node(merged, "mergeCell", {"ref": "A1:J1"})
+    node(merged, "mergeCell", {"ref": "A2:J2"})
     relations = ET.Element("{" + PKG + "}Relationships")
     ET.SubElement(relations, "{" + PKG + "}Relationship", {"Id": "table", "Type": REL + "/table", "Target": "../tables/table1.xml"})
     if links:
@@ -157,9 +158,9 @@ def workbook_bytes(rows):
     node(sheet, "pageSetup", {"orientation": "landscape", "fitToWidth": "1", "fitToHeight": "0"})
     node(node(sheet, "tableParts", {"count": "1"}), "tablePart", {"{" + REL + "}id": "table"})
     table = ET.Element("{" + NS + "}table", {"id": "1", "name": "ProblemLog", "displayName": "ProblemLog",
-                                                "ref": f"A4:I{last_row}", "totalsRowShown": "0"})
-    node(table, "autoFilter", {"ref": f"A4:I{last_row}"})
-    table_columns = node(table, "tableColumns", {"count": "9"})
+                                                "ref": f"A4:J{last_row}", "totalsRowShown": "0"})
+    node(table, "autoFilter", {"ref": f"A4:J{last_row}"})
+    table_columns = node(table, "tableColumns", {"count": "10"})
     for number, name in enumerate(HEADERS, 1):
         node(table_columns, "tableColumn", {"id": str(number), "name": name})
     node(table, "tableStyleInfo", {"name": "TableStyleMedium2", "showFirstColumn": "0", "showLastColumn": "0", "showRowStripes": "1", "showColumnStripes": "0"})

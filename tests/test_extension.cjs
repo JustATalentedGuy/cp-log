@@ -77,6 +77,7 @@ function mockExtension(t, suffix = '.py', handle = 'example_user') {
 test('activation registers commands without launching a backend or asking for input', t => {
   const {callbacks, events, panels} = mockExtension(t);
   assert.equal(callbacks.has('cpLog.openLog'), true);
+  assert.equal(callbacks.has('cpLog.logCodeChef'), true);
   assert.equal(callbacks.has('cpLog.export'), true);
   assert.equal(events.length, 0);
   assert.equal(panels.length, 0);
@@ -84,7 +85,8 @@ test('activation registers commands without launching a backend or asking for in
   assert.deepEqual(manifest.activationEvents, ['onCommand:cpLog.captureSubmission']);
   assert.equal(callbacks.has('cpLog.reviewLogged'), false);
   assert.equal(manifest.contributes.commands.some(item => item.command === 'cpLog.reviewLogged'), false);
-  assert.equal(manifest.contributes.menus['editor/title'][0].command, 'cpLog.reviewCurrent');
+  assert.equal(manifest.contributes.menus['editor/title'].some(item => item.command === 'cpLog.logCodeChef'), true);
+  assert.equal(manifest.contributes.menus['editor/title'].some(item => item.command === 'cpLog.reviewCurrent'), true);
   assert.equal(manifest.contributes.menus['view/title'][0].command, 'cpLog.reviewCurrent');
   assert.equal(manifest.dependencies, undefined);
 });
@@ -194,7 +196,26 @@ test('exact CPH identity handles Windows path casing and refuses ambiguous URLs'
   assert.equal(readContext(root, file).problem_id, 'codeforces:1903:A');
   fs.writeFileSync(duplicate, JSON.stringify({...data, url: 'https://codeforces.com/problemset/problem/1904/A'}));
   assert.throws(() => readContext(root, file), /Multiple CPH/);
-  assert.throws(() => problemId('https://codeforces.com.evil.test/contest/1903/problem/A'), /not a Codeforces/);
+  assert.throws(() => problemId('https://codeforces.com.evil.test/contest/1903/problem/A'), /not Codeforces or CodeChef/);
+  assert.equal(problemId('https://www.codechef.com/problems/EXAM_RESULT'), 'codechef:EXAM_RESULT');
+  assert.throws(() => problemId('https://codechef.com.evil.test/problems/EXAM_RESULT'), /is not Codeforces or CodeChef/);
+});
+
+test('CodeChef result is logged only after manual verdict selection for the open CPH solution', async t => {
+  const data = mockExtension(t);
+  const metadata = JSON.parse(fs.readFileSync(data.metadata, 'utf8'));
+  metadata.name = 'Exam Result';
+  metadata.url = 'https://www.codechef.com/problems/EXAM_RESULT';
+  fs.writeFileSync(data.metadata, JSON.stringify(metadata));
+  data.vscode.window.showQuickPick = async entries => entries.find(entry => entry.value === 'OK');
+  const capture = readContext(data.root, data.file);
+  assert.deepEqual({...capture}, {problem_id:'codechef:EXAM_RESULT', url:'https://www.codechef.com/problems/EXAM_RESULT',
+    name:'Exam Result', code_path:data.file});
+  await data.callbacks.get('cpLog.logCodeChef')();
+  assert.deepEqual(data.events.map(event => event.action), ['manual_codechef']);
+  assert.equal(data.events[0].fields.verdict, 'OK');
+  assert.equal(data.events[0].fields.code.problem_id, 'codechef:EXAM_RESULT');
+  assert.equal(data.events[0].fields.code.code_path, data.file);
 });
 
 test('the actual Node/Python bridge handles paths with spaces and exits after each command', async t => {
