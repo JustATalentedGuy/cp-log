@@ -111,7 +111,9 @@ async function review(context, resource) {
   const backend = getBackend(context, folder);
   const state = await backend.request('state').promise;
   const row = state.problems.find(item => item.problem_id === capture.problem_id);
-  if (!row) throw new Error('This problem is not logged yet. Use Sync after the submission is publicly visible.');
+  if (!row) throw new Error(capture.problem_id.startsWith('codechef:')
+    ? 'This CodeChef problem is not logged yet. Use Log CodeChef Submission first, then open Review Current Problem.'
+    : 'This problem is not logged yet. Use Sync after the submission is publicly visible.');
   const panel = vscode.window.createWebviewPanel('cpLog.review', 'CP Log — Review', vscode.ViewColumn.Beside,
     {enableScripts: true, localResourceRoots: [vscode.Uri.file(path.join(context.extensionPath, 'extension'))]});
   const assetUri = name => panel.webview.asWebviewUri(vscode.Uri.file(path.join(context.extensionPath, 'extension', name))).toString();
@@ -175,8 +177,11 @@ async function syncAccount(backend) {
     showStatus('CP Log: sync already running', 'Another log window is updating this account.');
     return result;
   }
-  showStatus('$(check) CP Log: account synced', `${result.stats.recorded_submissions} submissions across ${result.stats.problems} problems.`);
-  vscode.window.showInformationMessage(`CP Log: ${result.stats.problems} problems and ${result.stats.recorded_submissions} submissions. Account history is up to date.`);
+  if (result.metadata_error) showStatus('CP Log: ratings/tags pending', result.metadata_error);
+  else showStatus('$(check) CP Log: account synced', `${result.stats.recorded_submissions} submissions across ${result.stats.problems} problems.`);
+  vscode.window.showInformationMessage(result.metadata_error
+    ? `CP Log: ${result.stats.problems} problems and ${result.stats.recorded_submissions} submissions synced. Rating/tag refresh will retry later.`
+    : `CP Log: ${result.stats.problems} problems and ${result.stats.recorded_submissions} submissions. Account history is up to date.`);
   return result;
 }
 

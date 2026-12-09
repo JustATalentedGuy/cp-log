@@ -262,6 +262,42 @@ class Store:
             result.append(item)
         return result
 
+    def problems_needing_metadata_refresh(self):
+        """Only retry normal Codeforces problems whose rating or tags are missing."""
+        with self.connection() as db:
+            rows = db.execute("SELECT problem_id FROM problems WHERE platform='codeforces' AND rating IS NULL").fetchall()
+        return [row["problem_id"] for row in rows
+                if row["problem_id"].split(":", 1)[-1].split(":", 1)[0].isdigit()
+                and int(row["problem_id"].split(":", 1)[-1].split(":", 1)[0]) < 100000]
+
+    def update_problem_metadata(self, records):
+        """Fill missing Codeforces rating/tags from current official problemset metadata."""
+        if not isinstance(records, list):
+            raise ValueError("Invalid Codeforces problem metadata")
+        updates = []
+        for raw in records:
+            if not isinstance(raw, dict):
+                raise ValueError("Invalid Codeforces problem metadata")
+            contest_id, index = raw.get("contestId"), raw.get("index")
+            if type(contest_id) is not int or contest_id <= 0 or not isinstance(index, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9]*", index):
+                continue
+            rating, tags = raw.get("rating"), raw.get("tags", [])
+            if rating is not None and (type(rating) is not int or rating < 0):
+                raise ValueError("Invalid Codeforces problem rating")
+            if not isinstance(tags, list) or any(not isinstance(tag, str) for tag in tags):
+                raise ValueError("Invalid Codeforces problem tags")
+            updates.append((rating, json.dumps(list(dict.fromkeys(tags))), f"codeforces:{contest_id}:{index.upper()}"))
+        changed = 0
+        with self.connection() as db:
+            for rating, tags, problem_id in updates:
+                row = db.execute("SELECT rating,tags FROM problems WHERE problem_id=? AND platform='codeforces' AND rating IS NULL", (problem_id,)).fetchone()
+                if not row or (rating is None and tags == "[]"):
+                    continue
+                db.execute("UPDATE problems SET rating=COALESCE(rating,?), tags=CASE WHEN ?!='[]' THEN ? ELSE tags END WHERE problem_id=?",
+                           (rating, tags, tags, problem_id))
+                changed += int(rating is not None or tags != "[]" and row["tags"] != tags)
+        return changed
+
     def stats(self):
         with self.connection() as db:
             problems = db.execute("SELECT COUNT(*) FROM problems").fetchone()[0]

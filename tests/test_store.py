@@ -81,6 +81,19 @@ class LogIntegrityTests(unittest.TestCase):
         self.assertEqual(row["tags"], [])
         self.assertIsNone(row["code_path"])
 
+    def test_problemset_metadata_fills_only_missing_fields_of_matching_codeforces_problem(self):
+        raw = submission()
+        raw["problem"].pop("rating")
+        raw["problem"]["tags"] = ["math"]
+        self.store.record_submissions([raw])
+        updates = self.store.update_problem_metadata([
+            {"contestId": 1903, "index": "A", "rating": 1200, "tags": ["math", "greedy"]},
+            {"contestId": 1904, "index": "A", "rating": 800, "tags": ["dp"]},
+        ])
+        row, = self.store.problems()
+        self.assertEqual(updates, 1)
+        self.assertEqual((row["rating"], row["tags"]), (1200, ["math", "greedy"]))
+
     def test_old_attempt_cannot_replace_newer_file_or_metadata(self):
         other_code = self.workspace / "older.py"
         other_code.write_text("pass\n", encoding="utf-8")

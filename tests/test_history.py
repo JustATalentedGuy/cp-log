@@ -73,6 +73,40 @@ class HistoryTests(unittest.TestCase):
             sync_account(self.store,"example_user",fetch_page=lambda start,count:[submission(1)])
         self.assertNotIn("history_complete",read_config(self.root))
 
+    def test_unrated_problem_metadata_refreshes_weekly_without_reimporting_all_submissions(self):
+        raw = submission(1)
+        raw["problem"].pop("rating")
+        raw["problem"]["tags"] = []
+        self.store.record_submissions([raw])
+        write_config(self.root, {"handle": "example_user", "history_complete": True, "synced_through_id": 1})
+        problemset = [{"contestId": 1903, "index": "A", "name": "Halloumi Boxes", "rating": 1200, "tags": ["math", "greedy"]}]
+        calls = []
+        def refresh_metadata():
+            calls.append(True)
+            return problemset
+        def run(at):
+            return sync_account(self.store, "example_user", fetch_page=lambda start, count: [raw],
+                                fetch_problemset=refresh_metadata, clock=lambda: at)
+
+        result = run(1_800_000_000)
+        row, = self.store.problems()
+        self.assertEqual(result["metadata_updated"], 1)
+        self.assertEqual((row["rating"], row["tags"]), (1200, ["math", "greedy"]))
+        self.assertEqual(len(calls), 1)
+
+    def test_metadata_refresh_failure_does_not_fail_submission_sync_or_advance_its_own_cache(self):
+        raw = submission(1)
+        raw["problem"].pop("rating")
+        raw["problem"]["tags"] = []
+        self.store.record_submissions([raw])
+        write_config(self.root, {"handle": "example_user", "history_complete": True, "synced_through_id": 1})
+        result = sync_account(self.store, "example_user", fetch_page=lambda start, count: [raw],
+                              fetch_problemset=lambda: (_ for _ in ()).throw(APIError("offline")),
+                              clock=lambda: 1_800_000_000)
+        self.assertEqual(result["status"], "synced")
+        self.assertIn("offline", result["metadata_error"])
+        self.assertNotIn("problem_metadata_checked_at", read_config(self.root))
+
     def test_concurrent_job_returns_busy_and_locks_release_after_failure(self):
         with file_lock(self.root/'.sync.lock') as acquired:
             self.assertTrue(acquired)

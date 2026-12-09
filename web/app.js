@@ -160,6 +160,7 @@ async function refresh(sync = false) {
       notice(`Updating your Codeforces account… ${number(data.account_sync.fetched || 0)} submissions checked. You can keep browsing.`);
       syncTimer = setTimeout(() => refresh(), 1000); // Only during this finite update.
     } else if (data.account_sync?.error) notice('Showing saved data. ' + data.account_sync.error, true);
+    else if (data.account_sync?.metadata_error) notice('Submission history synced. Codeforces ratings/tags could not be refreshed; your saved data is safe. ' + data.account_sync.metadata_error, true);
     else if (data.account_configured && !data.history_complete) notice('Account history is incomplete. Refresh to finish loading it.');
     else notice(data.export_pending ? 'The Excel snapshot needs updating. Choose Export Excel; close the snapshot in Excel first if it is open.' : '');
     render();

@@ -71,7 +71,7 @@ function mockExtension(t, suffix = '.py', handle = 'example_user') {
   module.exports.activate({subscriptions: [], extensionPath: path.resolve(__dirname, '..'),
     globalStorageUri: {fsPath: path.join(root, 'storage')}});
   t.after(() => module.exports.deactivate());
-  return {...fixtureData, callbacks, events, panels, vscode};
+  return {...fixtureData, callbacks, events, panels, vscode, row};
 }
 
 test('activation registers commands without launching a backend or asking for input', t => {
@@ -87,7 +87,9 @@ test('activation registers commands without launching a backend or asking for in
   assert.equal(manifest.contributes.commands.some(item => item.command === 'cpLog.reviewLogged'), false);
   assert.equal(manifest.contributes.menus['editor/title'].some(item => item.command === 'cpLog.logCodeChef'), true);
   assert.equal(manifest.contributes.menus['editor/title'].some(item => item.command === 'cpLog.reviewCurrent'), true);
-  assert.equal(manifest.contributes.menus['view/title'][0].command, 'cpLog.reviewCurrent');
+  assert.equal(manifest.contributes.menus['view/title'].some(item => item.command === 'cpLog.logCodeChef'), true);
+  assert.equal(manifest.contributes.menus['view/title'].some(item => item.command === 'cpLog.reviewCurrent'), true);
+  assert.equal(manifest.contributes.menus['editor/context'].some(item => item.command === 'cpLog.logCodeChef'), true);
   assert.equal(manifest.dependencies, undefined);
 });
 
@@ -216,6 +218,24 @@ test('CodeChef result is logged only after manual verdict selection for the open
   assert.equal(data.events[0].fields.verdict, 'OK');
   assert.equal(data.events[0].fields.code.problem_id, 'codechef:EXAM_RESULT');
   assert.equal(data.events[0].fields.code.code_path, data.file);
+});
+
+test('Review Current Problem works for a logged CodeChef problem and explains an unlogged one', async t => {
+  const data = mockExtension(t);
+  const metadata = JSON.parse(fs.readFileSync(data.metadata, 'utf8'));
+  metadata.name = 'Exam Result';
+  metadata.url = 'https://www.codechef.com/problems/EXAM_RESULT';
+  fs.writeFileSync(data.metadata, JSON.stringify(metadata));
+  data.row.problem_id = 'codechef:EXAM_RESULT';
+  data.row.name = 'Exam Result';
+  await data.callbacks.get('cpLog.reviewCurrent')();
+  assert.equal(data.panels.length, 1);
+  assert.match(data.panels[0].webview.html, /Problem review/);
+
+  data.row.problem_id = 'codechef:OTHER';
+  await data.callbacks.get('cpLog.reviewCurrent')();
+  assert.equal(data.events.at(-1).action, 'error');
+  assert.match(data.events.at(-1).message, /Log CodeChef Submission first/);
 });
 
 test('the actual Node/Python bridge handles paths with spaces and exits after each command', async t => {

@@ -8,7 +8,7 @@ import urllib.error
 from unittest.mock import patch
 
 from cp_log.bridge import execute
-from cp_log.codeforces import APIError, recent_submissions, submission_page
+from cp_log.codeforces import APIError, problemset_page, recent_submissions, submission_page
 from cp_log.store import Store
 from cp_log.sync import sync_account, watch_submission
 from cp_log.sync_state import write_config
@@ -63,6 +63,19 @@ class PublicAPITests(unittest.TestCase):
         for start,count in ((0,100), (True,100), (1,1001)):
             with self.subTest(start=start,count=count), self.assertRaises(ValueError):
                 submission_page('example_user',start=start,count=count,opener=open_page)
+
+    def test_problemset_metadata_request_is_bounded_and_public(self):
+        @contextmanager
+        def open_page(request, timeout):
+            self.assertEqual(timeout, 20)
+            self.assertEqual(request.full_url, "https://codeforces.com/api/problemset.problems")
+            self.assertNotIn("apiKey", request.full_url)
+            yield io.BytesIO(json.dumps({"status": "OK", "result": {"problems": [
+                {"contestId": 1903, "index": "A", "rating": 1200, "tags": ["math"]}],
+                "problemStatistics": []}}).encode())
+        with tempfile.TemporaryDirectory() as directory, patch("cp_log.codeforces.time.sleep"):
+            rows = problemset_page(directory, opener=open_page)
+        self.assertEqual(rows[0]["rating"], 1200)
 
 
 class SyncTests(unittest.TestCase):

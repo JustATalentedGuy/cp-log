@@ -3,7 +3,7 @@
 import time
 from pathlib import Path
 
-from .codeforces import APIError, account_page, recent_submissions
+from .codeforces import APIError, account_page, problemset_page, recent_submissions
 from .store import normalize_submission
 from .sync_state import file_lock, read_config, write_config
 
@@ -12,7 +12,7 @@ PENDING = (None, "", "SUBMITTED", "TESTING")
 
 
 def sync_account(store, handle, *, full=False, fetch_page=None, emit=lambda event: None,
-                 sleep=time.sleep):
+                 sleep=time.sleep, fetch_problemset=None, clock=time.time):
     """Import to the real end once, then page back to the last completed sync.
 
     Watched/new IDs in SQLite never substitute for this checkpoint: an earlier
@@ -77,12 +77,25 @@ def sync_account(store, handle, *, full=False, fetch_page=None, emit=lambda even
         latest = read_config(directory)
         if latest.get("handle", handle).casefold() != handle.casefold():
             raise ValueError("Account changed during sync; completion was not saved")
+        metadata_updated = 0
+        metadata_error = ""
+        metadata_checked = latest.get("problem_metadata_checked_at", 0)
+        if type(metadata_checked) is not int or metadata_checked > clock():
+            metadata_checked = 0
+        if store.problems_needing_metadata_refresh() and clock() - metadata_checked >= 7 * 86400:
+            try:
+                records = (fetch_problemset or (lambda: problemset_page(directory)))()
+                metadata_updated = store.update_problem_metadata(records)
+                latest["problem_metadata_checked_at"] = int(clock())
+            except APIError as error:
+                metadata_error = str(error)
         latest.update(handle=handle, history_complete=complete or reached_end,
                       synced_through_id=max(latest.get("synced_through_id", 0), newest))
         write_config(directory, latest)
         return {"status": "synced", "mode": "catch-up" if marker else "full history",
                 "history_complete": latest["history_complete"], "added": added,
-                "fetched": fetched, "pages": pages, "stats": store.stats()}
+                "fetched": fetched, "pages": pages, "metadata_updated": metadata_updated,
+                "metadata_error": metadata_error, "stats": store.stats()}
 
 
 def _matches_language(raw, suffix):

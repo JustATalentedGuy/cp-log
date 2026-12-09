@@ -1,3 +1,3 @@
 """CP Log: a small local problem log. Importing this package performs no work."""
 
-__version__ = "0.4.0"
+__version__ = "0.4.1"

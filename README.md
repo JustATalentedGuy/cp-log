@@ -133,11 +133,17 @@ submission in your browser. CP Log confirms the official receipt automatically;
 cancelled submissions are not counted.
 
 For CodeChef, submit the open solution yourself on CodeChef. Back in VS Code, click
-the **cloud — Log CodeChef Submission** button and choose the verdict you received.
+the **cloud — Log CodeChef Submission** button in the editor's top right. It is
+also available in the CPH panel toolbar and the editor right-click menu. Choose the
+verdict you received.
 This records the time, problem link/name and code file from CPH, plus one submission
 count. The verdict is user-confirmed; no CodeChef API result is claimed. CodeChef
 rating and tags are left blank because they are not available in the CPH submission
 context. You can still fill in the optional review later.
+
+If a Codeforces contest problem has no rating/tags yet, CP Log checks current public
+problem metadata weekly while syncing. It fills in newly published fields automatically;
+an API outage leaves the log intact and retries on a later sync.
 
 ![CPH testcase results and its existing Submit button](screenshots/cph-test-and-submit.png)
 

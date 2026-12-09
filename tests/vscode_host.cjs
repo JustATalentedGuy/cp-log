@@ -26,6 +26,7 @@ exports.run = async function () {
     assert.equal(extension.isActive, true, 'The CPH handoff must activate CP Log');
     const commands = await vscode.commands.getCommands(true);
     assert.ok(commands.includes('cpLog.reviewCurrent'));
+    assert.ok(commands.includes('cpLog.logCodeChef'));
     assert.ok(commands.includes('cpLog.openLog'));
     assert.ok(commands.includes('cpLog.export'));
     assert.equal(commands.includes('cpLog.reviewLogged'), false);
@@ -42,7 +43,9 @@ exports.run = async function () {
     'Current-problem review must open a native webview tab');
     const menus = extension.packageJSON.contributes.menus;
     assert.ok(menus['editor/title'].some(item => item.command === 'cpLog.reviewCurrent'));
+    assert.ok(menus['editor/title'].some(item => item.command === 'cpLog.logCodeChef'));
     assert.ok(menus['view/title'].some(item => item.command === 'cpLog.reviewCurrent'));
+    assert.ok(menus['view/title'].some(item => item.command === 'cpLog.logCodeChef'));
     assert.ok(menus['view/title'].some(item => item.command === 'cpLog.openLog'));
     const exported = await vscode.commands.executeCommand('cpLog.export', file);
     assert.equal(exported.export_pending, false);

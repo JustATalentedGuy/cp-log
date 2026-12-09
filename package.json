@@ -2,7 +2,7 @@
   "name": "cp-log",
   "displayName": "CP Log",
   "description": "A small local Codeforces and CodeChef problem log for Python and C++ with optional reviews.",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "publisher": "cp-log-local",
   "repository": {"type": "git", "url": "https://github.com/JustATalentedGuy/cp-log.git"},
   "bugs": {"url": "https://github.com/JustATalentedGuy/cp-log/issues"},
@@ -29,9 +29,13 @@
         {"command": "cpLog.openLog", "when": "isWorkspaceTrusted && resourceScheme == file && resourceExtname =~ /\\.(py|cpp|cc|cxx)$/", "group": "navigation@10"}
       ],
       "view/title": [
+        {"command": "cpLog.logCodeChef", "when": "isWorkspaceTrusted && view == cph.judgeView", "group": "navigation@8"},
         {"command": "cpLog.reviewCurrent", "when": "isWorkspaceTrusted && view == cph.judgeView", "group": "navigation@9"},
         {"command": "cpLog.openLog", "when": "isWorkspaceTrusted && view == cph.judgeView", "group": "navigation@10"},
         {"command": "cpLog.export", "when": "isWorkspaceTrusted && view == cph.judgeView", "group": "navigation@11"}
+      ],
+      "editor/context": [
+        {"command": "cpLog.logCodeChef", "when": "isWorkspaceTrusted && resourceScheme == file && resourceExtname =~ /\\.(py|cpp|cc|cxx)$/", "group": "cpLog@1"}
       ],
       "commandPalette": [{"command": "cpLog.submit", "when": "false"}]
     },
